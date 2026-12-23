@@ -129,7 +129,7 @@ def decoder_budget(assets, codes):
     sys.path.insert(0, str(ROOT / "tools"))
     from generate import conditioning, load_voice
 
-    folder = Path(assets) / "cpp/student_w4"
+    folder = Path(assets) / "cpp/default"
     voice = load_voice(folder / "voices.json", "Bella")
     pad = max(0, 132 - len(codes))
     request = " ".join(map(str, [*conditioning(voice), *codes[:132], *([4299] * pad)]))
@@ -150,8 +150,8 @@ def main():
     p.add_argument("--full", action="store_true", help="include all pinning and thread combinations")
     args = p.parse_args()
     args.assets = str(Path(args.assets).resolve())
-    if not (Path(args.assets) / "cpp/student_w4/decoder.bin").is_file():
-        p.error("copy the converted cpp/student_w4/decoder.bin into the assets directory")
+    if not (Path(args.assets) / "cpp/default/decoder.bin").is_file():
+        p.error("copy the converted cpp/default/decoder.bin into the assets directory")
     sys.stdout.reconfigure(line_buffering=True)
     if not (ROOT / "build/CMakeCache.txt").exists():
         subprocess.run(["cmake", "-S", ".", "-B", "build", "-DCMAKE_BUILD_TYPE=Release"], cwd=ROOT, check=True,

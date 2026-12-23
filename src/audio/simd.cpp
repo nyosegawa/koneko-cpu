@@ -50,28 +50,6 @@ void softmax(float* s, int n, float scale) {
         s[i] *= inv;
 }
 
-void gelu(float* x, int n) {
-    for (int i = 0; i < n; i += 16) {
-        V a = _mm512_loadu_ps(x + i);
-        V z = _mm512_abs_ps(a) * .7071067811865475f;
-        V t = _mm512_set1_ps(1.f) / (z * .3275911f + 1.f);
-        V p = 1.061405429f * t - 1.453152027f;
-        p = (p * t + 1.421413741f) * t - .284496736f;
-        V tail = (p * t + .254829592f) * t * exp_ps(-z * z);
-        _mm512_storeu_ps(
-            x + i,
-            a * .5f * _mm512_mask_blend_ps(_mm512_cmp_ps_mask(a, _mm512_setzero_ps(), _CMP_LT_OQ), 2.f - tail, tail));
-    }
-}
-
-void quantize(float* x, int n) {
-    V peak = _mm512_set1_ps(1e-5f);
-    for (int i = 0; i < n; i += 16)
-        peak = _mm512_max_ps(peak, _mm512_abs_ps(_mm512_loadu_ps(x + i)));
-    float scale = 127.f * (1.f / _mm512_reduce_max_ps(peak));
-    for (int i = 0; i < n; i += 16)
-        _mm512_storeu_ps(x + i, nearest(_mm512_loadu_ps(x + i) * scale) / scale);
-}
 #elif defined(__AVX2__)
 constexpr int lanes = 8, rows = 4;
 using V = __m256;
@@ -91,6 +69,78 @@ inline V load(const float* p) {
     V v;
     std::memcpy(&v, p, sizeof v);
     return v;
+}
+
+#if !defined(__AVX512F__)
+// Softmax and GELU only need exp on the negative half-line.
+inline V exp_ps(V x) {
+#if defined(__AVX2__)
+    x = _mm256_max_ps(x, _mm256_set1_ps(-87.f));
+    V n = nearest(x * 1.44269504088896341f);
+    V power =
+        _mm256_castsi256_ps(_mm256_slli_epi32(_mm256_add_epi32(_mm256_cvtps_epi32(n), _mm256_set1_epi32(127)), 23));
+#else
+    x = vmaxq_f32(x, vdupq_n_f32(-87.f));
+    V n = nearest(x * 1.44269504088896341f);
+    V power = vreinterpretq_f32_s32(vshlq_n_s32(vaddq_s32(vcvtq_s32_f32(n), vdupq_n_s32(127)), 23));
+#endif
+    V r = (x - n * .693359375f) + n * 2.12194440e-4f;
+    V p = r * 1.9875691500e-4f + 1.3981999507e-3f;
+    p = p * r + 8.3334519073e-3f;
+    p = p * r + 4.1665795894e-2f;
+    p = p * r + 1.6666665459e-1f;
+    p = p * r + 5.0000001201e-1f;
+    return power * (p * (r * r) + (r + 1.f));
+}
+
+void softmax(float* s, int n, float scale) {
+    float peak = *std::max_element(s, s + n);
+    V sums = {};
+    int i = 0;
+    for (; i + lanes <= n; i += lanes) {
+        V a = exp_ps((load(s + i) - peak) * scale);
+        std::memcpy(s + i, &a, sizeof a);
+        sums += a;
+    }
+    float sum = 0;
+    for (int j = 0; j < lanes; j++)
+        sum += sums[j];
+    for (; i < n; i++) {
+        s[i] = std::exp((s[i] - peak) * scale);
+        sum += s[i];
+    }
+    float inv = 1 / sum;
+    for (int j = 0; j < n; j++)
+        s[j] *= inv;
+}
+#endif
+
+void gelu(float* x, int n) {
+    for (int i = 0; i < n; i += lanes) {
+        V a = load(x + i);
+
+#if defined(__AVX512F__)
+        V z = _mm512_abs_ps(a);
+#elif defined(__AVX2__)
+        V z = _mm256_andnot_ps(_mm256_set1_ps(-0.f), a);
+#else
+        V z = vabsq_f32(a);
+#endif
+        z *= .7071067811865475f;
+        V t = 1.f / (z * .3275911f + 1.f);
+        V p = 1.061405429f * t - 1.453152027f;
+        p = (p * t + 1.421413741f) * t - .284496736f;
+        V tail = (p * t + .254829592f) * t * exp_ps(-z * z);
+#if defined(__AVX512F__)
+        _mm512_storeu_ps(
+            x + i,
+            a * .5f * _mm512_mask_blend_ps(_mm512_cmp_ps_mask(a, _mm512_setzero_ps(), _CMP_LT_OQ), 2.f - tail, tail));
+#elif defined(__AVX2__)
+        _mm256_storeu_ps(x + i, a * .5f * _mm256_blendv_ps(2.f - tail, tail, a));
+#else
+        vst1q_f32(x + i, a * .5f * vbslq_f32(vcltzq_f32(a), tail, 2.f - tail));
+#endif
+    }
 }
 
 template <int R> void tile(const Product& p, int r, int col) {
@@ -143,11 +193,7 @@ void snake(float* x, const float* alpha, const float* inv, int n) {
 } // namespace
 
 const Ops& AUDIO_SET() {
-#if defined(__AVX512F__)
-    static const Ops ops{product, snake, softmax, gelu, quantize};
-#else
-    static const Ops ops{product, snake};
-#endif
+    static const Ops ops{product, snake, softmax, gelu};
     return ops;
 }
 } // namespace koneko::audio

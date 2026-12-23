@@ -12,15 +12,15 @@ from urllib.request import urlopen
 import wave
 
 
-def check(assets, tmp, schedule):
+def check(assets, tmp, schedule, steps):
     question = "Where did you put the keys?"
     text = "I made some tea for you."
     sample = tmp / "single.wav"
     report = json.loads(subprocess.check_output([sys.executable, "tools/generate.py", "--assets", assets,
-                        "--text", question, "--threads", "1", "--wav", sample]))
+                        "--steps", steps, "--text", question, "--threads", "1", "--wav", sample]))
     cli = report["chunks"][0]
     proc = subprocess.Popen([sys.executable, "tools/serve.py", "--assets", assets, "--port", "0",
-                             "--add-voice", "Bella", "--add-voice", "Bruno", "--schedule", schedule],
+                             "--steps", steps, "--add-voice", "Bella", "--add-voice", "Bruno", "--schedule", schedule],
                             stdout=subprocess.PIPE)
     try:
         url = proc.stdout.readline().decode().strip()
@@ -71,4 +71,5 @@ def check(assets, tmp, schedule):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
-        check(sys.argv[1], Path(folder), sys.argv[2] if len(sys.argv) > 2 else "overlap")
+        check(sys.argv[1], Path(folder), sys.argv[2] if len(sys.argv) > 2 else "overlap",
+              sys.argv[3] if len(sys.argv) > 3 else "1")

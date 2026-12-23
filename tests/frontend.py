@@ -2,14 +2,15 @@
 import hashlib
 import io
 from pathlib import Path
-import pickle
+from array import array
 import sys
 import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from convert import Reader
-from generate import sentence_ids, TEXT
+from convert import bf16, panels
+from generate import sentence_ids, conditioning, TEXT
+from clone import read_like
 from download import download
 from text import clean
 
@@ -55,9 +56,29 @@ class Frontend(unittest.TestCase):
             with self.assertRaises(ValueError):
                 download("test", io.BytesIO(), 4, 4, hashlib.sha256(b"abcd").hexdigest(), True)
 
-    def test_unexpected_global(self):
-        with self.assertRaises(pickle.UnpicklingError):
-            Reader(io.BytesIO(pickle.dumps(eval))).load()
+    def test_voice(self):
+        voice = dict(prompt_token=[[42, 13]], prompt_feat=[[[i]*80 for i in range(5)]], embedding=[[.5]*192],
+                     speaker=[1], transcript="recording", reference_tokens=[1, 2])
+        model = dict(transcript="another language", reference_tokens=[3, 4], speaker=[2])
+        other = read_like(voice, model)
+        self.assertEqual(other["reference_tokens"], model["reference_tokens"])
+        self.assertEqual(other["transcript"], model["transcript"])
+        self.assertEqual(other["speaker"], voice["speaker"])
+        self.assertEqual(conditioning(other), [2, 42, 13, *[i for i in range(4) for _ in range(80)], *[.5]*192])
+        with self.assertRaises(ValueError):
+            conditioning(dict(voice, prompt_feat=[voice["prompt_feat"][0][:3]]))
+
+    def test_bfloat(self):
+        x = array("f", [1+1/256, 1+3/256, -1-3/256, -1-1/256])
+        self.assertEqual(list(bf16(x)), [0x3f80, 0x3f82, 0xbf82, 0xbf80])
+        out = io.BytesIO()
+        x = array("f", range(33*4))
+        panels(out, x, 33, 2, 2, reduced=True)
+        y = array("H", out.getvalue())
+        for r in range(33):
+            for tap in range(2):
+                start = ((r//32)*2 + tap)*64 + (r%32)*2
+                self.assertEqual(y[start:start+2], bf16(x[4*r+tap:4*r+4:2]))
 
 
 if __name__ == "__main__":

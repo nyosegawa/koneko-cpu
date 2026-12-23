@@ -175,18 +175,18 @@ void language(const std::string& path, int fd) {
     }
 }
 
-void render(const std::string& path, int fd) {
-    auto weights = std::make_shared<audio::Weights>(path, fd);
+void render(const std::string& path, int) {
+    auto weights = std::make_shared<audio::Weights>(path);
+    int steps = read_number(1, 2);
     std::vector<std::unique_ptr<audio::Decoder>> voices;
     int count = read_number(1, 32);
     for (int i = 0; i < count; i++)
-        voices.push_back(std::make_unique<audio::Decoder>(weights, audio::read_voice()));
+        voices.push_back(std::make_unique<audio::Decoder>(weights, audio::read_voice(), steps));
     std::cout << "ready" << std::endl;
     int index;
     while (std::cin >> index) {
         if (index == -1) {
-            for (const auto& mapping : weights->files)
-                mapping.release_pages();
+            weights->file.release_pages();
             continue;
         }
         int seed = read_number(0, 2147483647);
@@ -246,7 +246,8 @@ void run(const std::string& model_path, const std::string& cache_path, const std
     // Release the language model before loading the decoder on small VMs.
     if (argc > 4) {
         double load = now();
-        audio::Decoder decoder(argv[4], audio::read_voice());
+        int steps = read_number(1, 2);
+        audio::Decoder decoder(argv[4], audio::read_voice(), steps);
         double start = now();
         report.field("decoder_load_s", start - load);
         double encoder = 0, flow = 0, source = 0, vocoder = 0;

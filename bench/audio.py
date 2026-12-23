@@ -21,13 +21,13 @@ def run(command, request=None, **env):
 
 
 def measure(args):
-    weights = args.assets / "cpp/student_w4"
+    weights = args.assets / "cpp/default"
     voice = load_voice(weights / "voices.json", "Bella")
     ids = json.loads(args.report.read_text())["chunks"][0]["audio_tokens"]
     tokens = Path("build/codes.json")
     tokens.write_text(json.dumps(ids))
     request = " ".join(map(str, [*conditioning(voice), *ids]))
-    upstream = [args.upstream, "--assets", args.assets, "--decoder", "student_w4", "--decode-tokens", tokens,
+    upstream = [args.upstream, "--assets", args.assets, "--decoder", "default", "--decode-tokens", tokens,
                 "--output", "build/upstream.wav", "--voice", "Bella", "--seed", "1", "--threads", "2"]
     ours = ["build/audio-check", weights / "decoder.bin", "2", "1", "build/ours.wav"]
     command = [sys.executable, "tools/generate.py", "--assets", args.assets, "--threads", "2",

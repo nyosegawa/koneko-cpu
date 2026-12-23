@@ -27,10 +27,10 @@ def reference(model, wav, dest):
         state = {k: f.get_tensor(k) for k in f.keys() if k.startswith("spk_proj.")}
     head = load_speaker_head(2048, None, "cpu", torch.bfloat16, state=state)
     save("speaker", head(x.bfloat16()))
-    codec = S3Codec(device="cpu", student_weights=model / "decoders/student_w4.pt")
+    codec = S3Codec(device="cpu")
     tokenizer = codec.s3gen.tokenizer
     full = torch.from_numpy(librosa.load(str(wav), sr=16000)[0])[None]
-    clip = torch.from_numpy(_load_decoder_reference(str(wav))[:96000])[None]
+    clip = torch.from_numpy(_load_decoder_reference(str(wav))[:144000])[None]
     prompt = torchaudio.transforms.Resample(24000, 16000)(clip)
     save("full", full)
     save("clip", clip)
@@ -56,7 +56,7 @@ def reference(model, wav, dest):
         if key == "full":
             save("reference_tokens", torch.tensor(codec.encode_reference(wav)))
         else:
-            out = codec.reference_conditioning(wav)
+            out = codec.s3gen.embed_ref(clip, 24000, device="cpu")
             for name in ("prompt_token", "prompt_feat", "embedding"):
                 save(name, out[name])
         hook.remove()

@@ -78,13 +78,14 @@ def read_wav(path):
     raise ValueError("WAV has no audio data")
 
 
-def clone(wav, transcript, weights, threads=0, exe=ROOT / "build/voice-encoder", trace="", reference=""):
+def clone(wav, transcript, weights, threads=0, exe=ROOT / "build/voice-encoder", trace="", reference="",
+          prompt_seconds=6):
     if not transcript.strip():
         raise ValueError("supply the words spoken in the recording")
     rate, samples = read_wav(wav)
     if not weights.is_file():
         raise ValueError(f"{weights} is missing, run tools/convert_voice.py first")
-    cmd = [exe, weights, str(rate), str(len(samples)), str(threads), trace, reference]
+    cmd = [exe, weights, str(rate), str(len(samples)), str(threads), trace, reference, str(prompt_seconds)]
     result = subprocess.run(cmd, input=samples.tobytes(), stdout=subprocess.PIPE, check=True)
     speaker, full, prompt, feat, embedding = result.stdout.splitlines()
     frames = list(map(float, feat.split()))
@@ -105,6 +106,8 @@ if __name__ == "__main__":
     p.add_argument("--transcript", required=True)
     p.add_argument("--weights", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--prompt-seconds", type=int, choices=range(1, 11), default=6,
+                   help="seconds from the start for the audio decoder, looping short clips (default 6)")
     p.add_argument("--threads", type=int, default=0)
     p.add_argument("--read-like", metavar="NAME", help="take the pronunciation from this supplied voice, "
                    "for a recording in another language than the one to speak")
@@ -115,7 +118,7 @@ if __name__ == "__main__":
             raise ValueError("choose a separate output file")
         if args.read_like and not args.voices:
             raise ValueError("--read-like needs --voices")
-        voice = clone(args.wav, args.transcript, args.weights, args.threads)
+        voice = clone(args.wav, args.transcript, args.weights, args.threads, prompt_seconds=args.prompt_seconds)
         if args.read_like:
             voice = read_like(voice, load_voice(args.voices, args.read_like))
         args.output.write_text(json.dumps(voice, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")

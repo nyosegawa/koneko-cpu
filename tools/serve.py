@@ -143,6 +143,7 @@ def main():
     p.add_argument("--assets", type=Path, required=True)
     p.add_argument("--add-voice", action="append", required=True, metavar="NAME[=FILE]")
     p.add_argument("--port", type=int, default=8765)
+    p.add_argument("--steps", type=int, choices=(1, 2), default=1, help="meanflow steps per sentence")
     p.add_argument("--threads", type=int, default=2)
     p.add_argument("--schedule", choices=["first", "batch", "serial", "overlap"], default="first")
     p.add_argument("--ram", action="store_true", help="keep packed weights in private memory")
@@ -153,7 +154,7 @@ def main():
     with ExitStack() as stack:
         server = stack.enter_context(Server(("127.0.0.1", args.port), Request, bind_and_activate=False))
         server.server_bind()
-        server.engine = Engine(stack, args.assets, args.add_voice, args.threads, not args.ram)
+        server.engine = Engine(stack, args.assets, args.add_voice, args.threads, not args.ram, args.steps)
         server.schedule = args.schedule
         server.server_activate()
         print(f"http://127.0.0.1:{server.server_port}", flush=True)

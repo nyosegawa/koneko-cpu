@@ -12,7 +12,7 @@ LINES = {
 
 
 def measure(threads):
-    model = KittenTTS(os.environ.get("KITTEN_MODEL", "KittenML/kitten-tts-2"), decoder="student_w4", threads=threads)
+    model = KittenTTS(os.environ.get("KITTEN_MODEL", "KittenML/kitten-tts-2"), decoder="default", threads=threads)
     model.generate_to_file("Hello there.", "warm.wav", voice="Bella")
     for lang, text in LINES.items():
         reports = []

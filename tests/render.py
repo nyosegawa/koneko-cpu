@@ -10,7 +10,7 @@ from generate import conditioning, load_voice
 
 
 def render(assets, dest, decoder):
-    folder = assets / "cpp/student_w4"
+    folder = assets / "cpp/default"
     voice = conditioning(load_voice(folder / "voices.json", "Bella"))
     for report in sorted(dest.glob("*.json")):
         ids = json.loads(report.read_text())["chunks"][0]["audio_tokens"]

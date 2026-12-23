@@ -29,10 +29,13 @@ LINES = {
 
 def generate(assets, dest):
     dest.mkdir(exist_ok=True, parents=True)
-    folder = assets / "cpp/student_w4"
+    folder = assets / "cpp/default"
     r = load_voice(folder / "voices.json", "Bella")
-    m = torch.jit.load(str(folder / "decoder.pt"), map_location="cpu").eval()
-    voice = [torch.tensor(r[k]) for k in ("prompt_token", "prompt_feat", "embedding")]
+    from kittenml.kittentts2 import vocoder
+    vocoder.CFM_TIMESTEPS = 1
+    m = vocoder.S3Codec(device="cpu")
+    voice = {k: torch.tensor(r[k]) for k in ("prompt_token", "prompt_feat", "embedding")}
+    voice.update(prompt_token_len=torch.tensor([voice["prompt_token"].shape[1]]), prompt_feat_len=None)
     for lang, lines in LINES.items():
         for i, text in enumerate(lines):
             stem = dest / f"{lang}{i}"
@@ -43,7 +46,7 @@ def generate(assets, dest):
             ids = json.loads(report.read_text())["chunks"][0]["audio_tokens"]
             torch.manual_seed(1)
             with torch.inference_mode():
-                x = m(torch.tensor([ids + [4299]*3]), *voice)
+                x = torch.as_tensor(m.decode(voice, ids))
             with wave.open(str(stem) + "-ref.wav", "wb") as f:
                 f.setparams((1, 2, 24000, 0, "NONE", ""))
                 f.writeframes((x * 32767).short().numpy().tobytes())

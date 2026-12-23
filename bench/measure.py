@@ -13,7 +13,7 @@ from reference import LINES
 
 def baseline(args):
     cmd = [args.upstream, "--assets", args.assets, "--tokens-only", "--no-normalize",
-           "--decoder", "student_w4", "--threads", "2", "--voice", "Bella", "--seed", "1",
+           "--decoder", "default", "--threads", "2", "--voice", "Bella", "--seed", "1",
            "--text", LINES["en"], "--force-tokens", args.ref / "en.ids"]
     result = subprocess.run(cmd, check=True, text=True, capture_output=True)
     prompt, = re.findall(r"prompt eval time\s*=\s*([\d.]+) ms", result.stderr)

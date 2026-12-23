@@ -39,7 +39,13 @@ def check(args, root):
     pair = run([1, 0], 2, True)
     if pair != run([1], 1, True) + run([0], 3, True):
         raise ValueError("WAV depends on order, batching or thread count")
-    voice = load_voice(args.assets / "cpp/student_w4/voices.json", "Bella")
+    two = run([1, 0], 2, True, "--steps", "2")
+    if two != run([1], 1, True, "--steps", "2") + run([0], 3, True, "--steps", "2"):
+        raise ValueError("two-step WAV depends on batching or threads")
+    for a, b in zip(pair, two):
+        if a["samples"] == b["samples"] or a["generated"] != b["generated"]:
+            raise ValueError("step count ignored or changed LM history")
+    voice = load_voice(args.assets / "cpp/default/voices.json", "Bella")
     external = root / "external.json"
     external.write_text(json.dumps(voice))
     if run([1], 2, True, "--voice-file", external)[0] != pair[0]:

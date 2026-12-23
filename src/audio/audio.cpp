@@ -19,18 +19,13 @@ Matrix Decoder::conv(const Matrix& x, int id, int pad, int dilation, int stride,
     return conv1d(x, m, bias ? w[id + 1].vector(m.out) : nullptr, pad, dilation, stride, transpose);
 }
 
-Matrix Decoder::project(Matrix x, int id) const {
-    x.quantize();
-    return conv(x, id);
-}
-
-Weights::Weights(const std::string& path, int packed_fd) : entries(1448) {
-    files.push_back(map_file(path, 319455036));
-    const char* cursor = files.front().get();
-    require(!std::memcmp(cursor, "KNAUD001", 8));
+Weights::Weights(const std::string& path) : entries(1423) {
+    file = map_file(path, 257345840);
+    const char* cursor = file.get();
+    require(!std::memcmp(cursor, "KNAUD002", 8));
     cursor += 8;
     uint32_t layout = 2166136261u;
-    size_t remaining = 319455036 - 8;
+    size_t remaining = file.size - 8;
     for (auto& a : entries) {
         int dims[3];
         require(remaining >= sizeof dims);
@@ -44,30 +39,23 @@ Weights::Weights(const std::string& path, int packed_fd) : entries(1448) {
         require(a.out > 0 && a.out <= 4000000 && a.in >= 0 && a.in <= 2048 && a.taps >= 0 && a.taps <= 32);
         size_t count = a.in ? size_t((a.out + 31) / 32) * 32 * a.in * a.taps : a.out;
         require(count > 0 && count <= 4000000);
-        require(remaining >= sizeof dims + count * 4);
-        remaining -= sizeof dims + count * 4;
+        // The embedding is a row-major BF16 table. All other vectors are FP32.
+        a.packed = a.in != 0;
+        size_t bytes = count * (a.packed || &a == &entries[2] ? 2 : 4);
+        require(remaining >= sizeof dims + bytes);
+        remaining -= sizeof dims + bytes;
         a.mapped = reinterpret_cast<const float*>(cursor);
-        cursor += count * 4;
-        if (&a >= &entries[1143] && a.in && a.in % 32 == 0 && a.out % 32 == 0 && reduced()) {
-            a.data.resize(count / 2);
-            reduced()->pack(a.data.data(), a.mapped, count, true);
-            a.mapped = nullptr;
-            if (packed_fd >= 0) {
-                files.push_back(store_packed(packed_fd, a.data.data(), count * 2));
-                a.mapped = reinterpret_cast<const float*>(files.back().get());
-                Floats{}.swap(a.data);
-            }
-            a.packed = true;
-        }
+        cursor += bytes;
     }
-    // Layer numbers below refer to one frozen graph. Reject mismatched dimensions before executing it.
-    require(remaining == 0 && layout == 543481866u);
+    require(remaining == 0 && layout == 445848492u);
 }
 
-Decoder::Decoder(const std::string& path, const Voice& voice) : Decoder(std::make_shared<Weights>(path), voice) {}
+Decoder::Decoder(const std::string& path, const Voice& voice, int steps)
+    : Decoder(std::make_shared<Weights>(path), voice, steps) {}
 
-Decoder::Decoder(std::shared_ptr<const Weights> weights, const Voice& voice)
-    : weights_(std::move(weights)), w(weights_->entries), features(voice.features) {
+Decoder::Decoder(std::shared_ptr<const Weights> weights, const Voice& voice, int steps)
+    : weights_(std::move(weights)), w(weights_->entries), features(voice.features), steps(steps) {
+    require(steps == 1 || steps == 2);
     require(voice.embedding.c == 192 && voice.embedding.n == 1 && features.c == 80 &&
             features.n == 2 * int(voice.tokens.size()));
     Matrix emb = voice.embedding;
@@ -76,7 +64,7 @@ Decoder::Decoder(std::shared_ptr<const Weights> weights, const Voice& voice)
         ss += a * a;
     for (auto& a : emb.data)
         a /= std::max(1e-12f, std::sqrt(ss));
-    speaker = conv(emb, 1);
+    speaker = conv(emb, 0);
     require(speaker.c == 80);
     prepare(voice.tokens);
 }

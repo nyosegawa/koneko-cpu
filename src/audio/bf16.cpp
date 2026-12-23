@@ -40,8 +40,15 @@ template <int R> void tile(const Product& p, int row) {
     }
     for (int i = 0; i < R; i++) {
         auto dst = p.y + (row + i) * p.stride;
-        _mm512_storeu_ps(dst, a[i]);
-        _mm512_storeu_ps(dst + 16, b[i]);
+        if (p.cols == 32) {
+            _mm512_storeu_ps(dst, a[i]);
+            _mm512_storeu_ps(dst + 16, b[i]);
+        } else {
+            unsigned mask = (1u << p.cols) - 1;
+            _mm512_mask_storeu_ps(dst, mask, a[i]);
+            if (p.cols > 16)
+                _mm512_mask_storeu_ps(dst + 16, mask >> 16, b[i]);
+        }
     }
 }
 
@@ -55,7 +62,7 @@ void product(const Product& p) {
 } // namespace
 
 const Ops& bf16_audio_kernels() {
-    static const Ops ops{product, nullptr, nullptr, nullptr, nullptr, pack};
+    static const Ops ops{product, nullptr, nullptr, nullptr, pack};
     return ops;
 }
 } // namespace koneko::audio

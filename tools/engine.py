@@ -37,13 +37,14 @@ def worker(stack, mode, path, threads, mapped):
 
 
 class Engine:
-    def __init__(self, stack, assets, specs, threads, mapped=True):
-        folder = assets / "cpp/student_w4"
+    def __init__(self, stack, assets, specs, threads, mapped=True, steps=1):
+        folder = assets / "cpp/default"
         model = assets / "cpp/model-tq2_1.gguf"
         self.voices = {}
         self.encode = Tokenizer(model).encode
         self.lm = worker(stack, "--language", model, threads, mapped)
-        self.decoder = worker(stack, "--render", folder / "decoder.bin", threads, mapped)
+        self.decoder = worker(stack, "--render", folder / "decoder.bin", threads, False)
+        send(self.decoder, [steps])
         for proc in (self.lm, self.decoder):
             send(proc, [len(specs)])
         for i, spec in enumerate(specs):

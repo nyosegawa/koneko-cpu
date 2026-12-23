@@ -17,7 +17,7 @@ def reference(exe, assets, out, threads):
     for lang, line in LINES.items():
         report = out / f"{lang}.json"
         force = out / f"{lang}.ids"
-        cmd = [exe, "--decoder", "student_w4", "--assets", assets, "--tokens-only",
+        cmd = [exe, "--decoder", "default", "--assets", assets, "--tokens-only",
                "--voice", "Bella", "--text", line, "--no-normalize", "--seed", "1",
                "--threads", str(threads), "--report", report]
         with tempfile.TemporaryDirectory(dir=out) as tmp:

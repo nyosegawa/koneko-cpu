@@ -43,6 +43,8 @@ def load_voice(path, name):
 
 def conditioning(voice):
     tokens, features, embedding = (voice[key][0] for key in ("prompt_token", "prompt_feat", "embedding"))
+    if len(features) == 2 * len(tokens) + 1:
+        features = features[:-1]
     if len(features) != 2 * len(tokens) or any(len(row) != 80 for row in features) or len(embedding) != 192:
         raise ValueError("bad decoder prompt")
     return [len(tokens), *tokens, *(v for row in features for v in row), *embedding]
@@ -84,7 +86,7 @@ def speech_limit(text, voice):
 def generate(args):
     start = time.monotonic()
     model = args.assets / "cpp/model-tq2_1.gguf"
-    voice = load_voice(args.voice_file or args.assets / "cpp/student_w4/voices.json", args.voice)
+    voice = load_voice(args.voice_file or args.assets / "cpp/default/voices.json", args.voice)
     speaker = voice["speaker"]
     if len(speaker) != 2048:
         raise ValueError("bad speaker vector")
@@ -115,11 +117,11 @@ def generate(args):
     if args.wav:
         if len(args.wav) != len(prompts) or len({p.resolve() for p in args.wav}) != len(prompts):
             raise ValueError("supply one distinct --wav path per sentence")
-        decoder = args.decoder or args.assets / "cpp/student_w4/decoder.bin"
+        decoder = args.decoder or args.assets / "cpp/default/decoder.bin"
         if not decoder.is_file():
             raise FileNotFoundError(f"{decoder}: run tools/convert.py first")
         command += [decoder, *args.wav]
-        request += conditioning(voice)
+        request += [args.steps, *conditioning(voice)]
     prepared = time.monotonic()
     result = subprocess.run(command, check=True,
                             input=" ".join(map(str, request)), stdout=subprocess.PIPE, text=True)
@@ -151,7 +153,8 @@ def main():
     group.add_argument("--prompt", type=Path, action="append", help="a JSON array of a complete prompt's ids")
     p.add_argument("--cache", default="-", help="the voice's file, made when missing; one for each voice")
     p.add_argument("--wav", type=Path, action="append", help="one output WAV per sentence, in order")
-    p.add_argument("--decoder", type=Path, help="converted weights, by default cpp/student_w4/decoder.bin")
+    p.add_argument("--steps", type=int, choices=(1, 2), default=1, help="meanflow steps per sentence")
+    p.add_argument("--decoder", type=Path, help="converted weights, by default cpp/default/decoder.bin")
     p.add_argument("--output", type=Path, help="where the JSON goes instead of standard output")
     p.add_argument("--threads", type=int, default=0, help="0, the default, times the passes and keeps the fastest")
     p.add_argument("--max-tokens", type=int, default=1000, help="for each sentence")

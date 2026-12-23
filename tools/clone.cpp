@@ -54,7 +54,7 @@ void tokens(const Matrix& x) {
 } // namespace
 
 int main(int argc, char** argv) try {
-    if (argc != 7)
+    if (argc != 8)
         throw std::runtime_error("use tools/clone.py");
     Networks net(argv[1]);
     int rate = std::stoi(argv[2]), count = std::stoi(argv[3]), threads = std::stoi(argv[4]);
@@ -71,7 +71,10 @@ int main(int argc, char** argv) try {
     values(trace.stage("speaker", net.project(unit), false));
     auto full = trace.stage("full", net.resample(input, rate, 16000, true));
     auto clip = net.resample(input, rate, 24000, true);
-    Matrix tiled(96000, 1);
+    int seconds = std::stoi(argv[7]);
+    if (seconds < 1 || seconds > 10)
+        throw std::runtime_error("expected 1 to 10 seconds for the decoder");
+    Matrix tiled(seconds * 24000, 1);
     for (int i = 0; i < tiled.n; i++)
         tiled.data[i] = clip.data[i % clip.n];
     clip = trace.stage("clip", std::move(tiled));
@@ -83,7 +86,7 @@ int main(int argc, char** argv) try {
     tokens(tokenize("full", full));
     auto codes = tokenize("prompt", prompt);
     auto features = trace.stage("prompt_feat", net.spectrum(clip, "mel"), false);
-    codes.n = std::min({codes.n, features.n / 2, 112});
+    codes.n = std::min(codes.n, features.n / 2);
     tokens(codes);
     features.data.resize(2 * codes.n * 80);
     values(features);

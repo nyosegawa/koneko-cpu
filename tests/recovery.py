@@ -15,7 +15,7 @@ def check(root, assets, decoder):
         paths = [root / f"{i}.wav" for i in range(len(text))] if audio else []
         args = Namespace(assets=assets, exe="build/koneko-cpu", cache=root / "test.kv", voice="Bella",
                          voice_file=None, greedy=False, seed=seed, threads=threads, text=text, prompt=prompt,
-                         max_tokens=500, force_tokens=[], logits="-", wav=paths, decoder=decoder)
+                         max_tokens=500, force_tokens=[], logits="-", wav=paths, decoder=decoder, steps=1)
         chunks = generate(args)["chunks"]
         for c in chunks:
             if audio:

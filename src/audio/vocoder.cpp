@@ -8,19 +8,19 @@ constexpr float tau = 6.283185307179586f;
 
 Matrix Decoder::source(const Matrix& mel) {
     auto x = mel;
-    for (int id = 1115; id <= 1123; id += 2) {
+    for (int id = 1103; id <= 1111; id += 2) {
         x = conv(x, id, 1);
         for (float& a : x.data)
             if (a < 0)
                 a = std::expm1(a);
     }
-    auto pitch = conv(x, 1125);
+    auto pitch = conv(x, 1113);
     for (float& a : pitch.data)
         a = std::abs(a);
     trace("f0", pitch);
     int n = 480 * mel.n;
     auto phase = random(9, false), noise = random(n * 9);
-    auto weights = w[1140].vector(9);
+    auto weights = w[1115].vector(9);
     Matrix harmonics(9, n), s(n, 1);
     parallel_for(9, [&](int h) {
         double cycles = 0;
@@ -38,12 +38,12 @@ Matrix Decoder::source(const Matrix& mel) {
         }
     });
     for (int i = 0; i < n; i++) {
-        float sum = w[1141].vector(1)[0];
+        float sum = w[1116].vector(1)[0];
         for (int h = 0; h < 9; h++)
             sum += harmonics[h][i];
         s[i][0] = std::tanh(sum);
     }
-    auto spec = stft16(s, w[1142].vector(16));
+    auto spec = stft16(s, w[1117].vector(16));
     trace("input463", spec);
     return spec;
 }
@@ -68,11 +68,11 @@ Matrix Decoder::residual(const Matrix& x, int id) const {
 }
 
 Matrix Decoder::vocoder(const Matrix& mel, const Matrix& spec) const {
-    auto x = conv(mel, 1143, 3);
+    auto x = conv(mel, 1118, 3);
     const int up[] = {8, 5, 3}, pad[] = {4, 3, 2}, down[] = {15, 3, 1};
     const char* names[] = {"input490", "input516", "input543"};
     for (int i = 0; i < 3; i++) {
-        int id = 1145 + i * 100;
+        int id = 1120 + i * 100;
         x.leaky(.1f);
         x = conv(x, id, pad[i], 1, up[i], true);
         if (i == 2) {
@@ -92,7 +92,7 @@ Matrix Decoder::vocoder(const Matrix& mel, const Matrix& spec) const {
         trace(names[i], x);
     }
     x.leaky(.01f);
-    x = conv(x, 1445, 3);
+    x = conv(x, 1420, 3);
     trace("x425", x);
     for (int i = 0; i < x.n; i++) {
         for (int k = 0; k <= 8; k++) {
@@ -103,8 +103,8 @@ Matrix Decoder::vocoder(const Matrix& mel, const Matrix& spec) const {
             x[i][k + 9] = im;
         }
     }
-    auto out = istft16(x, w[1142].vector(16));
-    auto fade = w[1447].vector(960);
+    auto out = istft16(x, w[1117].vector(16));
+    auto fade = w[1422].vector(960);
     for (int i = 0; i < out.n; i++) {
         out[i][0] = std::clamp(out[i][0], -.99f, .99f);
         if (i < 960)

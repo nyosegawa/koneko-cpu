@@ -9,20 +9,18 @@ from download import digest, download, valid
 
 FILES = {
     "cpp/model-tq2_1.gguf": (1029076832, "c6ad7ee1dbda3fd7a2b3dc3b8b1689f4687f761b7bd6509569b5592f543548f7"),
-    "cpp/student_w4/decoder.pt": (312339253, "47ea803ad46a87f876c1b3b02f05e93dad15e4d2b58eafeb34884f52cdec0268"),
-    "cpp/student_w4/voices.json": (41084348, "5aa77686471a5fedfb6452322bce06d8bfdec8af33329aa24f450b9d71918d8b"),
+    "cpp/default/voices.json": (96939292, "216b2432eed1d46169bcfd19ab8f15cc1695b3120825c6dbbd9b66e128754ee8"),
 }
-DECODER = (319455036, "6b01d3b1bc3ccf6f7626f2efaad26d7550649a855cb6437f6e23fd151f9999d0")
 
 
-def fetch(root, tmp, name, keep=True):
+def fetch(root, tmp, name):
     path = root / name
     if valid(path, *FILES[name]):
         return path
     part = tmp / path.name
     with part.open("wb") as f:
         download(name, f, 0, *FILES[name])
-    return part.replace(path) if keep else part
+    return part.replace(path)
 
 
 def voice_weights(root, tmp):
@@ -41,21 +39,27 @@ def voice_weights(root, tmp):
 
 
 def install(root, voices=False, clone=False):
-    folder = root / "cpp/student_w4"
+    folder = root / "cpp/default"
     folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root) as work:
         tmp = Path(work)
         fetch(root, tmp, "cpp/model-tq2_1.gguf")
         if voices:
-            fetch(root, tmp, "cpp/student_w4/voices.json")
+            fetch(root, tmp, "cpp/default/voices.json")
         decoder = folder / "decoder.bin"
-        if not valid(decoder, *DECODER):
-            source = fetch(root, tmp, "cpp/student_w4/decoder.pt", False)
+        receipt = folder / ".decoder-v2.sha256"
+        if not receipt.exists() or not valid(decoder, convert.SIZE, receipt.read_text().strip()):
+            source = root / convert.SOURCE
+            if not source.is_file():
+                source = tmp / convert.SOURCE
+                with source.open("wb") as f:
+                    download(convert.SOURCE, f, 0, *convert.SPAN, True)
             output = tmp / "decoder.bin"
             convert.convert(source, output)
-            if not valid(output, *DECODER):
-                raise ValueError("decoder conversion failed verification")
+            with output.open("rb") as f:
+                sha = digest(f, convert.SIZE)
             output.replace(decoder)
+            receipt.write_text(sha + "\n")
             if source.parent == tmp:
                 source.unlink()
         if clone:

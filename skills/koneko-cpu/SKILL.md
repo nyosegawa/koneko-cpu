@@ -21,15 +21,15 @@ cd koneko-cpu
 
 Run all tools from the extracted directory. If a release is unavailable, use the source build in README.md. Tell the user the size before downloading. Python 3.9+ needs no extra packages.
 
-- For an existing JSON voice, run `python3 tools/setup.py data` once (1.34 GB).
-- For an official voice such as Bella, add `--voices` (41 MB extra). Use this when the user leaves the choice open.
+- For an existing JSON voice, run `python3 tools/setup.py data` once (1.57 GB).
+- For an official voice such as Bella, add `--voices` (97 MB extra). Use this when the user leaves the choice open.
 - For a recording, add `--clone` (543 MB extra). Use the speaker's own recording with consent. Keep the WAV, transcript, JSON and caches private. Do not train or distill another model with the model or its outputs.
 
 ## Make and check a voice
 
 Use one clear speaker in 1–120 seconds of mono or stereo WAV and the exact words spoken. Ask for missing words or consent when necessary. A style description alone cannot create a voice.
 
-A voice can speak another language than its recording. To speak Chinese from a recording that is not in Chinese, also run setup with `--voices` and add `--read-like ChineseNewsCctv --voices data/cpp/student_w4/voices.json` to `clone.py`. Without it the Chinese cannot be understood.
+A voice can speak another language than its recording. To speak Chinese from a recording that is not in Chinese, also run setup with `--voices` and add `--read-like ChineseNewsCctv --voices data/cpp/default/voices.json` to `clone.py`. Check pronunciation by listening.
 
 ```sh
 python3 tools/clone.py recording.wav --weights data/voice.bin --threads 2 \
@@ -37,6 +37,8 @@ python3 tools/clone.py recording.wav --weights data/voice.bin --threads 2 \
 python3 tools/generate.py --assets data --voice-file speaker.json --threads 2 \
   --text "I made some tea for you." --wav preview.wav --output result.json
 ```
+
+By default, `clone.py` saves the first six seconds for S3Gen and repeats short recordings. Use `--prompt-seconds N` (1–10) when making a voice to change that duration. Synthesis uses the length in the JSON. Both `generate.py` and `serve.py` run one MeanFlow step by default. Try `--steps 2` for a listening comparison. Longer prompts and two steps take more time.
 
 Substitute the requested text. For Bella, replace `--voice-file speaker.json` with `--voice Bella`. For repeated CLI calls use a distinct `--cache` path for each voice. Spell out numbers and units in the target language and remove links. Keep one short sentence per input. See README.md for the supported expression tags.
 

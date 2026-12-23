@@ -42,6 +42,7 @@ void product(int rows, int cols, int dilation, const Ops& ops) {
         }
 }
 } // namespace
+
 int main() try {
     float window[16];
     for (int i = 0; i < 16; i++)
@@ -58,7 +59,8 @@ int main() try {
             for (int cols : {1, 12, 18, 32})
                 product(rows, cols, dilation, ops);
             if (auto bf = reduced())
-                product(rows, 32, dilation, *bf);
+                for (int cols : {1, 12, 18, 32})
+                    product(rows, cols, dilation, *bf);
         }
     Floats a(64), b(64), x(64);
     for (int i = 0; i < 64; i++) {
@@ -89,6 +91,7 @@ int main() try {
             near(x[i], original[i] * .5 * (1 + std::erf(original[i] / std::sqrt(2.))), 2e-6f);
     }
 } catch (const std::exception& e) {
+
     std::cerr << e.what() << "\n";
     return 1;
 }

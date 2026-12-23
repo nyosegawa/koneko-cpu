@@ -22,7 +22,8 @@ Muse's VM, where an agent will run it to speak for the people who use Muse.
 ## Layout
 
 - `tools/generate.py`: the command. It builds the prompts (`tokenizer.py`) and runs the engine, `tools/main.cpp`.
-- `tools/convert.py` exports frozen constants. `src/audio/audio.cpp` loads them, `flow.cpp` predicts mel frames and
+- `tools/convert.py` packs S3Gen matrices as BF16 and precomputes the three MeanFlow time offsets.
+  `src/audio/audio.cpp` loads them, `flow.cpp` predicts mel frames and
   `vocoder.cpp` renders them. `ops.h` exposes shared products, layer normalization, attention and 16-point STFT.
   The decoder shares the speaker vector and prompt through the first Q/K/V projections within a request.
 - `tools/clone.py` reads a WAV and writes a voice. `tools/convert_voice.py` exports the weights and analysis filters.
@@ -38,7 +39,7 @@ Muse's VM, where an agent will run it to speak for the people who use Muse.
 - `tools/setup.py` verifies fixed revisions and byte ranges using `download.py`. `bench/filters.py` reproduces
   the fixed analysis table from impulses, windows and filter banks. Do not put learned filters in it.
 - `tools/serve.py` handles HTTP. `engine.py` owns the two workers and drains pending responses on disconnect.
-  `src/mapping.h` maps the decoder directly and the packed matrices from temporary files. Release mapped pages
+  `src/mapping.h` maps the decoder directly and the packed LM matrices from temporary files. Release mapped pages
   only between replies. `tools/text.py` handles skipped characters and recognizes expression controls.
 
 ## Test
@@ -68,12 +69,16 @@ To find the layer where a difference starts, add `bench/upstream/layers.patch`, 
 `REF_LAYERS=<file>` there (`--threads 8 --max-tokens 1`) and `KONEKO_LAYERS=<file>` here, without `--cache`, and give
 both files to `tests/layers.py`.
 
-A waveform SNR near 9 dB is not a defect: the official decoder itself changes by a quarter when the tokens' features
-change by one part in a million, because its layers round their inputs. Judge the layers before the vocoder by the mel.
+The full S3Gen decoder uses 512 encoder channels. It reads the acoustic prompt length from the voice.
+Use `clone.py --prompt-seconds` (1–10, default 6) and `--steps` on generate and serve (1 or 2, default 1).
+Check each encoder stage, each of the 14 estimator blocks per step and the final mel with identical noise.
+For changes in precision compare CPP and speaker cosine on the same codes as well as transcripts.
+The vocoder comparison isolates HiFT by matching both its mel input and its BF16 weights.
 
-For audio and server tests, run `python3 tools/setup.py "$assets" --voices --clone`. Use a report from the command above or a generated sentence. The reference
-requires PyTorch with TorchScript and NumPy. Compare the same noise on every CPU kernel. `KONEKO_AUDIO_F32=1` disables
-BF16. Use `--voice-file` and `--voice` on both reference and check for an external voice.
+For audio and server tests, run `python3 tools/setup.py "$assets" --voices --clone`. Use a report from the command above
+or a generated sentence. The reference requires kittenml 0.9.9, PyTorch and NumPy. Run the reference and check
+with matching `--steps` for both step counts. `KONEKO_AUDIO_F32=1` disables BF16 input rounding on AVX-512.
+Use `--voice-file` and `--voice` on both reference and check for an external voice.
 
 ```sh
 python3 tests/audio_reference.py "$assets" build/ref/en.json build/stages
@@ -85,14 +90,14 @@ python3 bench/audio.py "$upstream" "$assets" build/ref/en.json  # Linux, inside 
 ```
 
 For cloning references, use kittenml 0.9.9 and the local snapshot pinned in tools/download.py. Only the reference step needs the
-official networks and the student decoder. The check replays intermediate tensors, then starts again from the WAV.
+official networks. The check replays intermediate tensors, then starts again from the WAV.
 
 ```sh
 python3 tests/clone_wav.py
 python3 tests/clone_reference.py "$snapshot" "$wav" build/voice-ref
 python3 tests/clone_check.py "$assets/voice.bin" "$wav" build/voice-ref
 python3 tests/serve.py "$assets" first
-python3 tests/serve.py "$assets" overlap
+python3 tests/serve.py "$assets" overlap 2
 ```
 
 ## Measure

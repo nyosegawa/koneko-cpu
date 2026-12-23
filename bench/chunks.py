@@ -24,7 +24,7 @@ def bands(wav):
 
 
 def run(args, folder):
-    root = args.assets / "cpp/student_w4"
+    root = args.assets / "cpp/default"
     voice = load_voice(root / "voices.json", "Bella")
     ids = json.loads(args.report.read_text())["chunks"][0]["audio_tokens"]
     z, phase, noise = np.split(np.fromfile(args.ref / "noise.f32", "<f4"),

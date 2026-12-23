@@ -18,7 +18,6 @@ struct Matrix {
     const float* operator[](int i) const { return data.data() + size_t(i) * c; }
 
     void add(const Matrix& b);
-    void quantize();
     void leaky(float slope);
 };
 
@@ -27,7 +26,9 @@ struct Weight {
     Floats data;
     bool packed = false;
     const float* mapped = nullptr;
+
     const float* values() const { return mapped ? mapped : data.data(); }
+
     const float* vector(int count) const;
 };
 
@@ -43,7 +44,6 @@ struct Ops {
     void (*snake)(float*, const float*, const float*, int);
     void (*softmax)(float*, int, float) = nullptr;
     void (*gelu)(float*, int) = nullptr;
-    void (*quantize)(float*, int) = nullptr;
     void (*pack)(float*, const float*, int, bool) = nullptr;
 };
 
