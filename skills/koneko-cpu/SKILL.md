@@ -29,6 +29,8 @@ Run all tools from the extracted directory. If a release is unavailable, use the
 
 Use one clear speaker in 1–120 seconds of mono or stereo WAV and the exact words spoken. Ask for missing words or consent when necessary. A style description alone cannot create a voice.
 
+A voice can speak another language than its recording. To speak Chinese from a recording that is not in Chinese, also run setup with `--voices` and add `--read-like ChineseNewsCctv --voices data/cpp/student_w4/voices.json` to `clone.py`. Without it the Chinese cannot be understood.
+
 ```sh
 python3 tools/clone.py recording.wav --weights data/voice.bin --threads 2 \
   --transcript "$transcript" --output speaker.json
