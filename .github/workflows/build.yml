@@ -1,0 +1,83 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            runner: ubuntu-22.04
+          - platform: linux-arm64
+            runner: ubuntu-22.04-arm
+          - platform: macos-arm64
+            runner: macos-15
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build and test
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            cmake -B build -DCMAKE_EXE_LINKER_FLAGS="-static-libstdc++ -static-libgcc"
+          else
+            cmake -B build -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          fi
+          cmake --build build -j4
+          ctest --test-dir build --output-on-failure
+      - name: Check Linux runtime requirements
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          for exe in build/koneko-cpu build/voice-encoder; do
+            python3 tests/isa-audit.py "$exe"
+            newest=$(objdump -T "$exe" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -1)
+            echo "$exe requires glibc $newest"
+            test "$(printf '%s\n' "$newest" 2.34 | sort -V | tail -1)" = 2.34
+            for lib in $(readelf -d "$exe" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
+              case "$lib" in
+                libc.so.*|libm.so.*|ld-linux-*.so.*) ;;
+                *) echo "Unexpected dependency $lib"; exit 1 ;;
+              esac
+            done
+          done
+      - name: Package and check the extracted tools
+        run: bash tools/package.sh ${{ matrix.platform }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.platform }}
+          path: build/dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: '*-*64'
+          merge-multiple: true
+          path: dist
+      - name: Publish archives and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum koneko-cpu-{linux-x64,linux-arm64,macos-arm64}.tar.gz > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --generate-notes ./*.tar.gz SHA256SUMS

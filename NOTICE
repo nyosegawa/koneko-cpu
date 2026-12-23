@@ -1,0 +1,91 @@
+Copyright 2026 Sakasegawa
+
+The GGUF reader, memory allocation, thread pool, CPU detection, half
+conversion, ISA audit, peak benchmark and SIMD approximations for Snake and softmax are adapted from irodori-cpu
+(a267361), Copyright 2026 Sakasegawa, under the Apache License 2.0.
+
+src/sampling.cpp adapts tools/kitten-tts/sampling.h from KittenML/kitten-tts-2-cpp
+(2b9912e). See LICENSE.upstream for the upstream MIT notice.
+
+Voice preparation
+
+tools/convert_voice.py and src/clone implement inference and reference
+preparation based on the following projects. The C++ implementation uses
+this project's kernels, a mixed-radix FFT and filters prepared at export.
+
+* The KittenML Python distribution 0.9.9 (Apache License 2.0), in particular
+  kittentts2/speaker_embedding.py, speaker.py, vocoder.py and s3gen.py.
+  The last file credits Resemble AI, Alibaba Inc. (CosyVoice, 2024),
+  Xingchen Song (2023) and the Matcha-TTS authors under Apache 2.0.
+  XVectorSincNet derives from pyannote.audio (Hervé Bredin, MIT), SincNet
+  (Mirco Ravanelli and Yoshua Bengio), and the ParamSincFB design of
+  asteroid-filterbanks (Manuel Pariente et al., MIT).
+* s3tokenizer 0.3.0, model.py and model_v2.py (Apache License 2.0),
+  Copyright 2023 OpenAI (Whisper Team), 2024 Tsinghua University
+  (Xingchen Song), and Dinghao Zhou (Mddct).
+* The resampling and fbank computations follow torchaudio 2.11.1,
+  BSD 2-Clause, reproduced below. The fixed analysis table in tools/filters.z uses librosa, python-soxr
+  and PyTorch for numerical filter responses. Their implementations are
+  not bundled in this project.
+
+Weights are not distributed here. The export uses these files:
+
+* ResembleAI/chatterbox-turbo, s3gen_meanflow.safetensors (speech
+  tokenizer and CAMPPlus only), MIT per the model card:
+  https://huggingface.co/ResembleAI/chatterbox-turbo
+* KittenML/kitten-tts-2, speaker/model.safetensors, MIT per speaker/LICENSE
+  (2022 CNRS), and lm/model-ternary.safetensors (spk_proj only), Stellon
+  Labs Community License. The latter license also covers the generation
+  model, decoder and supplied voices. Check the terms before distributing
+  any conversion or using the model commercially.
+  https://huggingface.co/KittenML/kitten-tts-2/blob/main/LICENSE.md
+  https://huggingface.co/KittenML/kitten-tts-2/blob/main/speaker/LICENSE
+
+MIT License
+
+Copyright (c) 2022 CNRS
+Copyright (c) 2025 Resemble AI
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+BSD 2-Clause License
+
+Copyright (c) 2017 Facebook Inc. (Soumith Chintala),
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

@@ -1,0 +1,29 @@
+diff --git a/src/models/qwen3.cpp b/src/models/qwen3.cpp
+index f4b2a2a..0e6965b 100644
+--- a/src/models/qwen3.cpp
++++ b/src/models/qwen3.cpp
+@@ -150,7 +150,10 @@ llama_model_qwen3::graph::graph(const llama_model & model, const llm_graph_param
+     res->t_embd = cur;
+ 
+     // lm_head
+-    cur = build_lora_mm(model.output, cur, model.output_s);
++    // Only the speech tokens (and the markers around them) can follow; skip the text rows.
++    const int64_t first = 151669, rows = model.output->ne[1] - first;
++    cur = ggml_mul_mat(ctx0, ggml_view_2d(ctx0, model.output, model.output->ne[0], rows, model.output->nb[1], first*model.output->nb[1]), cur);
++    cur = ggml_pad_ext(ctx0, cur, first, 0, 0, 0, 0, 0, 0, 0);
+ 
+     cb(cur, "result_output", -1);
+     res->t_logits = cur;
+diff --git a/tools/kitten-tts/main.cpp b/tools/kitten-tts/main.cpp
+index 39db846..15fc231 100644
+--- a/tools/kitten-tts/main.cpp
++++ b/tools/kitten-tts/main.cpp
+@@ -191,7 +191,7 @@ int main(int argc,char ** argv) try {
+             const float * raw=llama_get_logits_ith(ctx.get(),-1);
+             if(logits_file.is_open()) logits_file.write(reinterpret_cast<const char *>(raw),n_vocab*sizeof(float));
+             if(args.count("--force-tokens") && step==int(forced.size())) break;
+-            std::vector<float> scores(raw,raw+n_vocab);kitten::process(scores,history,ids.size(),tm,settings);
++            std::vector<float> scores(raw,raw+n_vocab);std::fill(scores.begin(),scores.begin()+151669,-1e9f);kitten::process(scores,history,ids.size(),tm,settings);
+             int token=args.count("--force-tokens")?forced.at(step):kitten::sample(scores,rng,args.count("--greedy"));
+             if(token<0 || token>=n_vocab) throw std::runtime_error("forced token out of range");
+             generated.push_back(token);history.push_back(token);

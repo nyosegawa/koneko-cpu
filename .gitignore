@@ -1,0 +1,12 @@
+/build*/
+__pycache__/
+*.gguf
+*.kv
+*.f32
+voices.json
+*.wav
+decoder.bin
+decoder.pt
+voice.bin
+voice.json
+*.safetensors

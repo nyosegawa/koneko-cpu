@@ -1,0 +1,22 @@
+--- a/tools/kitten-tts/main.cpp
++++ b/tools/kitten-tts/main.cpp
+@@ -176,7 +176,18 @@
+         if(args.count("--force-tokens")) budget=forced.size()+1;
+         auto cp=llama_context_default_params();cp.n_ctx=ids.size()+budget;cp.n_batch=512;cp.n_ubatch=512;cp.n_threads=threads;cp.n_threads_batch=threads;cp.no_perf=false;
++        if (std::getenv("REF_LAYERS")) {
++            cp.cb_eval = [](ggml_tensor * t, bool ask, void *) {
++                if (ask) return std::strncmp(t->name, "l_out-", 6) == 0;
++                static std::ofstream out(std::getenv("REF_LAYERS"), std::ios::binary);
++                if (t->ne[1] < 1 || t->ne[0] != 2048 || t->type != GGML_TYPE_F32) std::abort();
++                float row[2048];
++                ggml_backend_tensor_get(t, row, (t->ne[1]-1)*t->nb[1], sizeof(row));
++                out.write((const char *)row, sizeof(row));
++                return true;
++            };
++        }
+         std::unique_ptr<llama_context,decltype(&llama_free)> ctx(llama_init_from_model(model.get(),cp),llama_free);
+         if(!ctx) throw std::runtime_error("cannot initialize context");
+         auto begin=clock_type::now();
+-        { batch b(1,speaker.size());b.b.n_tokens=1;std::copy(speaker.begin(),speaker.end(),b.b.embd);b.position(0,0,false);
++        { batch b(1,speaker.size());b.b.n_tokens=1;std::copy(speaker.begin(),speaker.end(),b.b.embd);b.position(0,0,std::getenv("REF_LAYERS") != nullptr);
+           if(llama_decode(ctx.get(),b.b)) throw std::runtime_error("speaker prefill failed"); }
