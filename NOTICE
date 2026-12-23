@@ -7,9 +7,9 @@ conversion, ISA audit, peak benchmark and SIMD approximations for Snake and soft
 src/sampling.cpp adapts tools/kitten-tts/sampling.h from KittenML/kitten-tts-2-cpp
 (2b9912e). See LICENSE.upstream for the upstream MIT notice.
 
-Voice preparation
+Voice preparation and audio decoding
 
-tools/convert_voice.py and src/clone implement inference and reference
+tools/convert_voice.py, tools/convert.py, src/clone and src/audio implement inference and reference
 preparation based on the following projects. The C++ implementation uses
 this project's kernels, a mixed-radix FFT and filters prepared at export.
 
@@ -31,12 +31,12 @@ this project's kernels, a mixed-radix FFT and filters prepared at export.
 Weights are not distributed here. The export uses these files:
 
 * ResembleAI/chatterbox-turbo, s3gen_meanflow.safetensors (speech
-  tokenizer and CAMPPlus only), MIT per the model card:
+  tokenizer, CAMPPlus and the audio decoder), MIT per the model card:
   https://huggingface.co/ResembleAI/chatterbox-turbo
 * KittenML/kitten-tts-2, speaker/model.safetensors, MIT per speaker/LICENSE
   (2022 CNRS), and lm/model-ternary.safetensors (spk_proj only), Stellon
   Labs Community License. The latter license also covers the generation
-  model, decoder and supplied voices. Check the terms before distributing
+  model and supplied voices. Check the terms before distributing
   any conversion or using the model commercially.
   https://huggingface.co/KittenML/kitten-tts-2/blob/main/LICENSE.md
   https://huggingface.co/KittenML/kitten-tts-2/blob/main/speaker/LICENSE
